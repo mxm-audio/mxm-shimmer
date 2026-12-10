@@ -12,10 +12,15 @@ repository.workspace = true
 crate-type = ["cdylib", "lib"]
 
 [dependencies]
-nice-plug.workspace = true
-nice-plug-egui.workspace = true
+mxm-dsp.workspace = true
+mxm-editor.workspace = true
+# `vst3` exports the VST3 as well as the CLAP (`nice_export_vst3!`); the bundler makes a `.vst3`
+# whenever the library exports one.
+nice-plug = { workspace = true, features = ["vst3"] }
 mxm-ui.workspace = true
 mxm-preset.workspace = true
+mxm-params.workspace = true
+mxm-telemetry.workspace = true
 mxm-tempo.workspace = true
 egui.workspace = true
 mxm-shimmer-dsp.workspace = true

@@ -7,6 +7,8 @@
 //! a reset click is not.
 
 use crate::delay::Delay;
+use mxm_dsp::guard::finite_or;
+use mxm_rng::{Xorshift32, map};
 
 const SWEEP_S: f32 = 0.070;
 const BASE_S: f32 = 0.012;
@@ -19,16 +21,12 @@ pub struct SweptShifter {
     phase: f32,
     jitter: f32,
     seed: u32,
-    rng: u32,
+    rng: Xorshift32,
 }
 
 impl SweptShifter {
     pub fn new(sample_rate: f32, seed: u32) -> Self {
-        let sample_rate = if sample_rate.is_finite() {
-            sample_rate.clamp(8_000.0, 384_000.0)
-        } else {
-            48_000.0
-        };
+        let sample_rate = finite_or(sample_rate, 48_000.0).clamp(8_000.0, 384_000.0);
         let seed = seed.max(1);
         Self {
             delay: Delay::new(((BASE_S + SWEEP_S + JITTER_S) * sample_rate).ceil() as usize + 4),
@@ -37,7 +35,7 @@ impl SweptShifter {
             phase: 0.5,
             jitter: 0.0,
             seed,
-            rng: seed,
+            rng: Xorshift32::from_state(seed),
         }
     }
 
@@ -45,7 +43,7 @@ impl SweptShifter {
         self.delay.clear();
         self.phase = 0.5;
         self.jitter = 0.0;
-        self.rng = self.seed;
+        self.rng = Xorshift32::from_state(self.seed);
     }
 
     /// The shifter's worst instantaneous gain. The Hann gate peaks at exactly one.
@@ -93,10 +91,7 @@ impl SweptShifter {
         self.phase += increment;
         if self.phase >= 1.0 {
             self.phase -= self.phase.floor();
-            self.rng ^= self.rng << 13;
-            self.rng ^= self.rng >> 17;
-            self.rng ^= self.rng << 5;
-            let unit = self.rng as f32 / u32::MAX as f32;
+            let unit = map::unit_f32_word(self.rng.next_u32());
             self.jitter = unit * JITTER_S * self.sample_rate;
         }
         read * window

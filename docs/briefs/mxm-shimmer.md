@@ -1,6 +1,6 @@
 # mxm-shimmer — UI design brief
 
-Required by `MXM_DESIGN_SYSTEM.md` §14. This effect is an original pitch-shifted feedback reverb. Technique evidence is
+Required by mxm-kit's [`MXM_DESIGN_SYSTEM.md`](https://github.com/mxm-audio/mxm-kit/blob/main/docs/MXM_DESIGN_SYSTEM.md) §14. This effect is an original pitch-shifted feedback reverb. Technique evidence is
 `research:effects/shimmer-reverb.md`.
 
 **Plugin:** `mxm-shimmer`; CLAP id `dk.mxm.mxm-shimmer`. Stereo wet topology, with mono-to-stereo
@@ -115,4 +115,5 @@ tests do not claim those checks passed.
 - [x] The tested logical opening and width floor fit the quarter-4K dimensions at 1×.
 - [ ] Dark/light native-window inspection and measured contrast review.
 - [ ] Fixed-window 100%, 150%, and 200% zoom inspection at recorded DPI.
-- [ ] Owner listening and visual sign-off.
+- [x] Owner listening, and the plugin working in Bitwig (the owner, 2026-10-07).
+- [ ] Owner visual sign-off.

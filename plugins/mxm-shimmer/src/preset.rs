@@ -19,7 +19,12 @@ impl mxm_preset::Instrument for MxmShimmerParams {
         crate::CLAP_ID
     }
 
-    fn parameters(&self) -> Vec<(&'static str, &dyn mxm_preset::ErasedParam)> {
+    /// The plugin's version, its `Plugin::VERSION`: its factory presets are installed for it.
+    fn version(&self) -> &'static str {
+        env!("CARGO_PKG_VERSION")
+    }
+
+    fn parameters(&self) -> Vec<(&'static str, &dyn mxm_params::ErasedParam)> {
         // Declaration order is the preset/init write order. It is deliberately independent of the
         // editor's signal-flow order, which may change without changing host-facing state writes.
         vec![
@@ -46,8 +51,13 @@ impl mxm_preset::Instrument for MxmShimmerParams {
         &self.preset
     }
 
-    fn factory_files(&self) -> &'static [(&'static str, &'static str)] {
+    /// The installed set, but in a unit test the repository's, never the machine's.
+    #[cfg(test)]
+    fn factory_files(&self) -> Vec<(String, String)> {
         FACTORY_FILES
+            .iter()
+            .map(|(name, json)| ((*name).to_owned(), (*json).to_owned()))
+            .collect()
     }
 
     fn default_missing_legacy_parameter(&self, id: &str) -> bool {
@@ -55,26 +65,21 @@ impl mxm_preset::Instrument for MxmShimmerParams {
     }
 }
 
-pub const FACTORY_FILES: &[(&str, &str)] = &[
-    (
-        "Ascending hall",
-        include_str!("../presets/ascending-hall.json"),
-    ),
-    ("Input halo", include_str!("../presets/input-halo.json")),
-    ("Dual orbit", include_str!("../presets/dual-orbit.json")),
-    ("Fifth heaven", include_str!("../presets/fifth-heaven.json")),
-    ("Two octaves", include_str!("../presets/two-octaves.json")),
-    (
-        "Reverse bloom",
-        include_str!("../presets/reverse-bloom.json"),
-    ),
-    ("Dark ascent", include_str!("../presets/dark-ascent.json")),
-    ("Air chapel", include_str!("../presets/air-chapel.json")),
-    ("Small glass", include_str!("../presets/small-glass.json")),
-    ("Long bloom", include_str!("../presets/long-bloom.json")),
-    ("Plain hall", include_str!("../presets/plain-hall.json")),
-    ("Wide wash", include_str!("../presets/wide-wash.json")),
-];
+/// The factory set as it ships, `(name, json)` in its order: the repository's `presets/`, which
+/// is installed for the plugin's version and read there (`mxm_preset::factory_dir`). For the
+/// tests, the integration tests and the audits; the plugin itself never reads it.
+pub static FACTORY_FILES: std::sync::LazyLock<Vec<(&'static str, &'static str)>> =
+    std::sync::LazyLock::new(|| {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("presets");
+        mxm_preset::read_factory_dir(&folder)
+            .into_iter()
+            .map(|(file, json)| {
+                let name = mxm_preset::Preset::parse(&json, crate::CLAP_ID)
+                    .map_or(file, |preset| preset.name);
+                (&*String::leak(name), &*String::leak(json))
+            })
+            .collect()
+    });
 
 #[cfg(test)]
 mod tests {
@@ -82,6 +87,19 @@ mod tests {
 
     /// **A project saved before the tempo syncs restores them Off** (`mxm_preset::add_switches_off`),
     /// whatever this instance had.
+    /// **Every stored `text` is this plugin's own formatting of the `v` beside it**
+    /// (`mxm_preset::stale_factory_texts`).
+    #[test]
+    fn every_factory_text_is_this_plugins_formatting_of_its_value() {
+        let stale = mxm_preset::stale_factory_texts(&MxmShimmerParams::default());
+        assert!(
+            stale.is_empty(),
+            "{} stale texts — regenerate the files:\n{}",
+            stale.len(),
+            stale.join("\n")
+        );
+    }
+
     #[test]
     fn an_older_state_restores_the_tempo_syncs_off() {
         use nice_plug::prelude::Plugin as _;
@@ -550,7 +568,7 @@ mod tests {
     #[test]
     fn every_factory_preset_is_complete_and_categorised() {
         let params = MxmShimmerParams::default();
-        for (name, text) in FACTORY_FILES {
+        for (name, text) in FACTORY_FILES.iter() {
             let preset = Preset::parse(text, crate::CLAP_ID).expect(name);
             assert_ne!(preset.category, Category::Uncategorised, "{name}");
             assert!(preset.resolve(&params).1.is_empty(), "{name} is incomplete");

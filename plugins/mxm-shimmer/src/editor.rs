@@ -11,7 +11,6 @@ use mxm_ui::space::SPACE_5;
 use mxm_ui::theme::Tokens;
 use nice_plug::context::gui::GuiContext;
 use nice_plug::prelude::*;
-use nice_plug_egui::{EguiEditorState, NiceEguiApp, create_egui_editor};
 
 use crate::params::MxmShimmerParams;
 use crate::telemetry::Telemetry;
@@ -21,30 +20,17 @@ use crate::telemetry::Telemetry;
 const REFERENCE: (u32, u32) = (962, 385);
 const MINIMUM: (u32, u32) = (360, 360);
 
-pub type MxmShimmerEditor = nice_plug_egui::EguiEditor<MxmShimmerApp>;
+pub type MxmShimmerEditor = mxm_editor::Editor<MxmShimmerApp>;
 pub use mxm_preset::PresetUi;
 
 pub fn create(
     params: Arc<MxmShimmerParams>,
     telemetry: Arc<Telemetry>,
 ) -> Option<MxmShimmerEditor> {
-    let state = EguiEditorState::from_size(
-        nice_plug::editor::dpi::LogicalSize::new(REFERENCE.0, REFERENCE.1),
-        1.0,
-    );
-    create_egui_editor(
-        state,
-        nice_plug_egui::RepaintNotifier::new(),
-        nice_plug_egui::EguiNiceSettings {
-            title: crate::NAME.to_owned(),
-            resize_hint: ResizeHint {
-                size_constraints: nice_plug::editor::SizeConstraints::min_logical_size(
-                    nice_plug::editor::dpi::LogicalSize::new(MINIMUM.0 as f32, MINIMUM.1 as f32),
-                ),
-                ..ResizeHint::RESIZABLE
-            },
-            ..Default::default()
-        },
+    mxm_editor::create(
+        crate::NAME,
+        REFERENCE,
+        MINIMUM,
         MxmShimmerApp::new(params, telemetry),
     )
 }
@@ -52,7 +38,6 @@ pub fn create(
 pub struct MxmShimmerApp {
     params: Arc<MxmShimmerParams>,
     telemetry: Arc<Telemetry>,
-    gui_context: Option<GuiContext>,
     text_entry: HashMap<&'static str, Option<String>>,
     presets: PresetUi,
     /// Where the keyboard is: a card, and a parameter inside it. Transient, like the text
@@ -66,7 +51,6 @@ impl MxmShimmerApp {
         Self {
             params,
             telemetry,
-            gui_context: None,
             text_entry: HashMap::new(),
             presets,
             nav: mxm_ui::navigation::State::default(),
@@ -74,24 +58,8 @@ impl MxmShimmerApp {
     }
 }
 
-impl NiceEguiApp for MxmShimmerApp {
-    fn build(
-        &mut self,
-        context: egui::Context,
-        gui_context: GuiContext,
-        _frame: &mut nice_plug_egui::Frame,
-    ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        mxm_ui::theme::apply(&context);
-        mxm_ui::typography::apply(&context);
-        context.set_theme(mxm_ui::theme::preference());
-        self.gui_context = Some(gui_context);
-        Ok(())
-    }
-
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut nice_plug_egui::Frame) {
-        let Some(context) = self.gui_context.clone() else {
-            return;
-        };
+impl mxm_editor::Panel for MxmShimmerApp {
+    fn ui(&mut self, ui: &mut Ui, context: &GuiContext) {
         panel(
             ui,
             &self.params,
@@ -101,10 +69,6 @@ impl NiceEguiApp for MxmShimmerApp {
             &mut self.presets,
             &mut self.nav,
         );
-    }
-
-    fn editor_closed(&mut self) {
-        self.gui_context = None;
     }
 }
 
@@ -120,9 +84,7 @@ pub fn panel(
     let tokens = tokens_for(ui);
     ui.ctx()
         .request_repaint_after(std::time::Duration::from_millis(50));
-    let peak = telemetry.take_peak();
     let shimmer = telemetry.take_shimmer();
-    let clipped = telemetry.clipped();
 
     // One question, and both layers suspend on it: the paging renderer's `hold` and the cursor's
     // `inert` both ask whether another surface owns this frame's keyboard.
@@ -138,9 +100,7 @@ pub fn panel(
         &tokens,
         |ui| mxm_preset::ui::preset_row(ui, &tokens, params, setter, presets),
         |ui| {
-            if mxm_ui::shell::level_meter(ui, &tokens, peak, clipped) {
-                telemetry.clear_clip();
-            }
+            mxm_ui::shell::peak_meter(ui, &tokens, &telemetry.meter);
             mxm_ui::shell::zoom_control(ui);
             mxm_ui::shell::editor_theme_control(ui);
         },
@@ -193,27 +153,8 @@ pub(crate) fn test_items(params: &MxmShimmerParams) -> Vec<mxm_ui::paging::Item<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nice_plug::params::internals::ParamPtr;
-    use nice_plug::prelude::{PluginApi, PluginState};
 
-    struct NoHost;
-
-    impl nice_plug::context::gui::GuiContextInner for NoHost {
-        fn plugin_api(&self) -> PluginApi {
-            PluginApi::Clap
-        }
-        unsafe fn raw_begin_set_parameter(&self, _param: ParamPtr) {}
-        unsafe fn raw_set_parameter_normalized(&self, _param: ParamPtr, _normalized: f32) {}
-        unsafe fn raw_end_set_parameter(&self, _param: ParamPtr) {}
-        fn get_state(&self) -> PluginState {
-            PluginState {
-                version: String::new(),
-                params: Default::default(),
-                fields: Default::default(),
-            }
-        }
-        fn set_state(&self, _state: PluginState) {}
-    }
+    use mxm_plugin_test::NoHost;
 
     fn painted_boxes(theme: egui::ThemePreference) -> Vec<(String, egui::Rect)> {
         let context = egui::Context::default();
