@@ -167,9 +167,8 @@ rather than accumulate at 110 Hz.
 
 The current `shimmer_preset_audit` envelope is 1.3–20.8 s to −60 dB, 13–151 ms onset and 0.3–0.8 s
 peaks, using interval-aware tone and first-20-ms density descriptors. The superseded
-pre-decay-rework campaign and its correlation figures remain preserved in `plans/plan-mxm-shimmer.md`
-revision 15 (in the private archive); they do not describe this build and must not be used as
-acceptance thresholds.
+pre-decay-rework campaign and its correlation figures do not describe this build and must not be
+used as acceptance thresholds.
 
 ## What the tests cover
 

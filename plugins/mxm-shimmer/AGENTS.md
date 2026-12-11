@@ -8,8 +8,7 @@ Parent: [`../AGENTS.md`](../AGENTS.md) · The detail, history and reasoning behi
 The `mxm-shimmer` CLAP effect: plugin shell, permanent parameters and identity, factory presets,
 control map, telemetry and four-card MXM editor around `crates/mxm-shimmer-dsp`.
 
-Product plan: `plans/plan-mxm-shimmer.md` in the private archive. UI brief:
-[`../../docs/briefs/mxm-shimmer.md`](../../docs/briefs/mxm-shimmer.md).
+UI brief: [`../../docs/briefs/mxm-shimmer.md`](../../docs/briefs/mxm-shimmer.md).
 
 # Ownership
 
